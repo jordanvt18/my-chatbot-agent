@@ -11,6 +11,8 @@ Dale Lane's *Machine Learning for Kids* to a deployed web app.
 - 🎯 **Intent classification** — routes each query to one of four configured
   intents (Size / Scope, Temperature / Environment, Composition / Build,
   Distance / Reach).
+- 🌎 **Bilingual** — understands questions and answers in English and
+  Spanish, so it works for family and classroom demos.
 - 🛑 **Confidence gateway** — if classification confidence is below 80%, the
   agent asks the user to rephrase instead of guessing.
 - 😊 **Sentiment safeguards** — detects frustration or mistake reports and

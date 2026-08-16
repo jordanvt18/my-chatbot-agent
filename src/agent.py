@@ -71,40 +71,71 @@ CONFIDENCE_THRESHOLD = 0.80
 # a future LLM backend cannot be drained through very long inputs.
 MAX_INPUT_CHARS = 500
 
-# Intents from system prompt §2. Rename or extend these to match your topic,
-# and swap the keyword lists for a trained classifier when you have one.
+# Intents from system prompt §2. Each intent carries English and Spanish
+# keywords plus labels/descriptions in both languages, so the demo works for
+# bilingual classrooms and families. Swap the keyword lists for a trained
+# classifier when you have one.
 INTENTS = {
     "size_scope": {
         "label": "Size / Scope",
+        "label_es": "Tamaño / Escala",
         "description": "dimensions, scale, or background context",
+        "description_es": "dimensiones, escala o contexto general",
         "keywords": (
             "size", "how big", "how large", "how long", "how tall",
             "how heavy", "dimension", "scale", "scope", "weight", "weigh",
         ),
+        "keywords_es": (
+            "tamaño", "tamano", "qué tan grande", "que tan grande",
+            "cuánto mide", "cuanto mide", "cuánto pesa", "cuanto pesa",
+            "mide", "miden", "grande", "pequeño", "pequeno", "pesa",
+        ),
     },
     "temperature_environment": {
         "label": "Temperature / Environment",
+        "label_es": "Temperatura / Entorno",
         "description": "environmental conditions or technical properties",
+        "description_es": "condiciones ambientales o propiedades técnicas",
         "keywords": (
             "temperature", "hot", "cold", "climate", "weather",
             "environment", "habitat", "humidity", "pressure",
         ),
+        "keywords_es": (
+            "temperatura", "clima", "calor", "frío", "frio", "fría", "fria",
+            "hábitat", "habitat", "dónde vive", "donde vive", "ambiente",
+            "llueve", "humedad", "hace frío", "hace calor",
+        ),
     },
     "composition_build": {
         "label": "Composition / Build",
+        "label_es": "Composición / Construcción",
         "description": "what materials or technologies it is built with",
+        "description_es": "de qué materiales o tecnologías está construido",
         "keywords": (
             "made of", "composed", "composition", "material", "materials",
             "built", "build", "component", "components", "technology",
             "structure",
         ),
+        "keywords_es": (
+            "de qué está hecho", "de que esta hecho", "está hecho",
+            "esta hecho", "hecho de", "hecha de", "hecho", "material",
+            "materiales", "compuesto", "compuesta", "componentes",
+            "construido", "estructura", "tecnología", "tecnologia",
+        ),
     },
     "distance_reach": {
         "label": "Distance / Reach",
+        "label_es": "Distancia / Alcance",
         "description": "how far-reaching, accessible, or distant it is",
+        "description_es": "qué tan lejos llega o qué tan accesible es",
         "keywords": (
             "how far", "distance", "reach", "far", "range", "travel",
             "migrate", "migration", "away",
+        ),
+        "keywords_es": (
+            "qué tan lejos", "que tan lejos", "a qué distancia",
+            "a que distancia", "lejos", "distancia", "viaja", "viajar",
+            "viajan", "migra", "migración", "migracion", "alcance", "llega",
         ),
     },
 }
@@ -116,6 +147,12 @@ NEGATIVE_SIGNALS = (
     "do not understand", "frustrating", "annoying", "stupid", "garbage",
 )
 
+NEGATIVE_SIGNALS_ES = (
+    "está mal", "esta mal", "no entendiste", "no me entendiste",
+    "no sirve", "inútil", "inutil", "equivocado", "te equivocas",
+    "frustrante", "tonto", "error", "no ayuda",
+)
+
 # The mistakes queue doubles as the training backlog for the next iteration.
 MISTAKES_QUEUE_PATH = os.environ.get("MISTAKES_QUEUE_PATH", "mistakes_queue.jsonl")
 
@@ -123,13 +160,17 @@ MISTAKES_QUEUE_PATH = os.environ.get("MISTAKES_QUEUE_PATH", "mistakes_queue.json
 def classify_intent(query: str) -> tuple[str | None, float]:
     """Return ``(intent_key, confidence)`` for a user query.
 
-    Scores each intent by keyword hits and normalizes the best score against
-    all matches, so a query that straddles two intents yields a low
-    confidence. Replace this with a real model or LLM API call.
+    Scores each intent by keyword hits in either language and normalizes the
+    best score against all matches, so a query that straddles two intents
+    yields a low confidence. Replace this with a real model or LLM API call.
     """
     q = query.lower()
     scores = {
-        key: sum(1 for keyword in spec["keywords"] if keyword in q)
+        key: sum(
+            1
+            for keyword in spec["keywords"] + spec["keywords_es"]
+            if keyword in q
+        )
         for key, spec in INTENTS.items()
     }
     total_hits = sum(scores.values())
@@ -139,10 +180,27 @@ def classify_intent(query: str) -> tuple[str | None, float]:
     return best, scores[best] / total_hits
 
 
+def _is_spanish(query: str) -> bool:
+    """Crude language check so the agent answers families in Spanish."""
+    q = query.lower()
+    if any(ch in q for ch in "áéíóúñ¿¡"):
+        return True
+    if any(marker in q for marker in ("hola", "dime", "cuentame", "muestrame")):
+        return True
+    return any(
+        keyword in q
+        for spec in INTENTS.values()
+        for keyword in spec["keywords_es"]
+    ) or any(signal in q for signal in NEGATIVE_SIGNALS_ES)
+
+
 def detect_negative_sentiment(query: str) -> bool:
     """True when the message signals frustration or reports a mistake."""
     q = query.lower()
-    return any(signal in q for signal in NEGATIVE_SIGNALS)
+    return (
+        any(signal in q for signal in NEGATIVE_SIGNALS)
+        or any(signal in q for signal in NEGATIVE_SIGNALS_ES)
+    )
 
 
 def log_mistake(query: str, reason: str) -> None:
@@ -166,11 +224,14 @@ def load_mistakes() -> list[dict]:
 
 def respond(query: str) -> dict:
     """Run the full agent pipeline for one user message."""
+    spanish = _is_spanish(query)
+
     # Input-size gate: cheapest safeguard, checked before anything else.
     if len(query) > MAX_INPUT_CHARS:
         return {
             "response": (
-                "Your message is a bit too long for me — please keep it "
+                f"Tu mensaje es muy largo — usa menos de {MAX_INPUT_CHARS} "
+                "caracteres. / Your message is too long — please keep it "
                 f"under {MAX_INPUT_CHARS} characters."
             ),
             "intent": None,
@@ -184,10 +245,17 @@ def respond(query: str) -> dict:
         log_mistake(query, reason="user_reported_mistake")
         return {
             "response": (
-                "I apologize sincerely for the misunderstanding. Let me try "
-                "again — could you rephrase what you were asking? You can "
-                "also check the GitHub repository documentation for direct "
-                "answers."
+                "Lamento sinceramente el malentendido. Déjame intentarlo de "
+                "nuevo: ¿podrías reformular lo que preguntabas? También "
+                "puedes consultar la documentación del repositorio de "
+                "GitHub para respuestas directas."
+                if spanish
+                else (
+                    "I apologize sincerely for the misunderstanding. Let me "
+                    "try again — could you rephrase what you were asking? "
+                    "You can also check the GitHub repository documentation "
+                    "for direct answers."
+                )
             ),
             "intent": None,
             "confidence": 0.0,
@@ -201,8 +269,14 @@ def respond(query: str) -> dict:
         log_mistake(query, reason="low_confidence")
         return {
             "response": (
-                "I'm still learning, and I want to make sure I give you the "
-                "correct information. Could you please rephrase your question?"
+                "Sigo aprendiendo y quiero estar seguro de darte la "
+                "información correcta. ¿Podrías reformular tu pregunta?"
+                if spanish
+                else (
+                    "I'm still learning, and I want to make sure I give you "
+                    "the correct information. Could you please rephrase "
+                    "your question?"
+                )
             ),
             "intent": intent,
             "confidence": confidence,
@@ -210,13 +284,20 @@ def respond(query: str) -> dict:
         }
 
     spec = INTENTS[intent]
-    return {
+    if spanish:
         # TODO: replace this acknowledgment with a knowledge-base lookup or a
         # real LLM API call conditioned on the detected intent.
-        "response": (
+        response = (
+            f"¡Buena pregunta! La clasifiqué como **{spec['label_es']}** — "
+            f"{spec['description_es']} (confianza: {confidence:.0%})."
+        )
+    else:
+        response = (
             f"Great question! I classified it as **{spec['label']}** — "
             f"{spec['description']} (confidence: {confidence:.0%})."
-        ),
+        )
+    return {
+        "response": response,
         "intent": intent,
         "confidence": confidence,
         "logged": False,

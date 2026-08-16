@@ -35,7 +35,7 @@ if "messages_used" not in st.session_state:
     st.session_state.messages_used = 0
 
 st.title("🤖 My Deployed Chatbot Agent")
-st.write("Ask me questions about my project topic!")
+st.write("Pregúntame en español o inglés · Ask me in Spanish or English!")
 
 # Display chat history
 for message in st.session_state.messages:
