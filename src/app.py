@@ -22,11 +22,17 @@ except ImportError:  # imported as part of the `src` package (e.g. by tests)
 # Page config
 st.set_page_config(page_title="AI Chatbot Agent", page_icon="🤖", layout="centered")
 
+# Public-demo guardrail: each visitor session is capped so a single user can
+# never drain the app (or a future paid LLM backend behind it).
+MAX_MESSAGES_PER_SESSION = 25
+
 # Initialize session state for memory and mistakes tracking
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "mistakes" not in st.session_state:
     st.session_state.mistakes = []
+if "messages_used" not in st.session_state:
+    st.session_state.messages_used = 0
 
 st.title("🤖 My Deployed Chatbot Agent")
 st.write("Ask me questions about my project topic!")
@@ -43,7 +49,19 @@ if user_input := st.chat_input("Type your question here..."):
     with st.chat_message("user"):
         st.write(user_input)
 
-    result = respond(user_input)
+    st.session_state.messages_used += 1
+    if st.session_state.messages_used > MAX_MESSAGES_PER_SESSION:
+        result = {
+            "response": (
+                "You've reached this demo's session limit 😊 Reload the "
+                "page to start a fresh conversation."
+            ),
+            "intent": None,
+            "confidence": 0.0,
+            "logged": False,
+        }
+    else:
+        result = respond(user_input)
 
     # Add assistant response to history
     st.session_state.messages.append(
@@ -71,6 +89,8 @@ with st.sidebar:
         "Intents: " + ", ".join(spec["label"] for spec in INTENTS.values())
     )
     st.caption(f"Persisted training backlog: {len(load_mistakes())} entries")
+    remaining = max(0, MAX_MESSAGES_PER_SESSION - st.session_state.messages_used)
+    st.caption(f"Session limit: {MAX_MESSAGES_PER_SESSION} messages ({remaining} left)")
 
     with st.expander("View system prompt"):
         st.markdown(SYSTEM_PROMPT)

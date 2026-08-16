@@ -67,6 +67,10 @@ corresponding response. The core intents you handle are:
 # agent asks the user to rephrase instead of guessing (system prompt §3).
 CONFIDENCE_THRESHOLD = 0.80
 
+# Public-app guardrail: reject oversized messages before any processing, so
+# a future LLM backend cannot be drained through very long inputs.
+MAX_INPUT_CHARS = 500
+
 # Intents from system prompt §2. Rename or extend these to match your topic,
 # and swap the keyword lists for a trained classifier when you have one.
 INTENTS = {
@@ -162,6 +166,18 @@ def load_mistakes() -> list[dict]:
 
 def respond(query: str) -> dict:
     """Run the full agent pipeline for one user message."""
+    # Input-size gate: cheapest safeguard, checked before anything else.
+    if len(query) > MAX_INPUT_CHARS:
+        return {
+            "response": (
+                "Your message is a bit too long for me — please keep it "
+                f"under {MAX_INPUT_CHARS} characters."
+            ),
+            "intent": None,
+            "confidence": 0.0,
+            "logged": False,
+        }
+
     # Sentiment safeguards come first: an upset user gets an apology and a
     # logged mistake no matter how well the query would have classified.
     if detect_negative_sentiment(query):

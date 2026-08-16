@@ -74,6 +74,30 @@ It rebuilds automatically on every push to `main`. To deploy your own copy:
 - Review `mistakes_queue.jsonl` (git-ignored runtime data) to turn logged
   mistakes into training examples for the next iteration.
 
+## Security & limits
+
+This demo intentionally runs **without any API keys**: intent classification
+is keyword-based and no data ever leaves the app. Guardrails in place:
+
+- Messages are capped at 500 characters (`agent.MAX_INPUT_CHARS`).
+- Each visitor session is capped at 25 messages (`app.MAX_MESSAGES_PER_SESSION`).
+- `.env` and `.streamlit/secrets.toml` are git-ignored, so secrets can never
+  reach the repository.
+
+To plug in a real LLM later without exposing keys or draining a budget:
+
+1. **Never hardcode a key.** Locally, put it in `.streamlit/secrets.toml`
+   (git-ignored) and read it with `st.secrets["MY_LLM_KEY"]`. On Streamlit
+   Community Cloud, set it in the app dashboard under **Settings → Secrets** —
+   it is stored encrypted server-side and injected at runtime.
+2. **Bound the spend.** LLM APIs bill per token (a token is roughly four
+   characters, or three-quarters of a word), and the system prompt is resent
+   with every message — keep it short, set `max_tokens` on replies, and
+   configure a monthly spending cap plus alerts in the provider dashboard.
+3. **Rotate on leak.** If a key is ever exposed, revoke and regenerate it
+   immediately at the provider; removing it from the repo alone is not enough
+   because git history keeps old commits.
+
 ## Acknowledgments
 
 Inspired by the intent-classification and conversational feedback-loop
