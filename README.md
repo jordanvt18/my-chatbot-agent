@@ -4,6 +4,8 @@ A conversational AI agent built with Python and Streamlit, applying the
 intent-classification, confidence-threshold, and feedback-loop concepts from
 Dale Lane's *Machine Learning for Kids* to a deployed web app.
 
+**💻 Try it live: <https://jordanvt18-chatbot-agent.streamlit.app/>**
+
 ## Features
 
 - 🎯 **Intent classification** — routes each query to one of four configured
@@ -52,6 +54,10 @@ gh repo create my-chatbot-agent --public --source=. --push
 `git push -u origin main`.)
 
 ## Deploy to Streamlit Community Cloud
+
+This app is deployed at
+[jordanvt18-chatbot-agent.streamlit.app](https://jordanvt18-chatbot-agent.streamlit.app/).
+It rebuilds automatically on every push to `main`. To deploy your own copy:
 
 1. Push this repository to GitHub (see above).
 2. Go to [share.streamlit.io](https://share.streamlit.io/) and log in with
