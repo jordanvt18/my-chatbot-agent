@@ -111,4 +111,4 @@ activities in Dale Lane's *Machine Learning for Kids*.
 
 - GitHub: [jordanvt18](https://github.com/jordanvt18)
 - Portfolio: [jordanvillont.github.io](https://jordanvillont.github.io/)
-- LinkedIn: [jordanvillontorres](https://www.linkedin.com/in/jordanvillontorres/)
+- LinkedIn: [jordanvt18](https://www.linkedin.com/in/jordanvt18/)
